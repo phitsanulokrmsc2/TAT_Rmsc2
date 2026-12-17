@@ -336,9 +336,10 @@ let LOCAL={monthly:[],samples:[]};
 async function boot(){
   try{const r=await fetch('/api/data',{headers:auth()});
     if(r.status===401&&(r.headers.get('content-type')||'').includes('json')){D.mode='server';$('store').textContent='ต้องใส่รหัสเข้าใช้งาน';$('store').className='chip warn';askKey();return}
-    if(!r.ok||!(r.headers.get('content-type')||'').includes('json'))throw 0;
-    const j=await r.json();D.mode='server';D.monthly=j.monthly;D.counts=j.counts;
-  }catch(e){D.mode='local';await localLoad()}
+    const isJson=(r.headers.get('content-type')||'').includes('json');
+    if(!r.ok||!isJson){const j=isJson?await r.json().catch(()=>({})):{};throw new Error(j.error||`HTTP ${r.status}${isJson?'':' (ไม่ใช่ API)'}`)}
+    const j=await r.json();D.mode='server';D.err='';D.monthly=j.monthly;D.counts=j.counts;
+  }catch(e){D.mode='local';D.err=location.hostname.endsWith('.vercel.app')||!/claude|localhost/.test(location.hostname)?String(e.message||e):'';await localLoad()}
   const fys=years();S.fy=S.fy&&fys.includes(S.fy)?S.fy:fys[0]??null;
   await needSamples(S.fy);await needSamples(S.fy-1);render();
 }
@@ -419,7 +420,9 @@ const msg=t=>{$('msg').textContent=t};
 function render(){
   const fys=years();
   $('store').className='chip';
-  $('store').textContent=D.mode==='server'?'● เก็บในฐานข้อมูลของหน่วยงาน':'● โหมดตัวอย่าง: เก็บในเบราว์เซอร์นี้';
+  $('store').textContent=D.mode==='server'?'● เก็บในฐานข้อมูลของหน่วยงาน':D.err?`● เชื่อมฐานข้อมูลไม่ได้: ${D.err}`:'● โหมดตัวอย่าง: เก็บในเบราว์เซอร์นี้';
+  if(D.err)$('store').className='chip warn';
+  document.querySelector('.flt').style.display=fys.length?'':'none';
   $('where').textContent=D.mode==='server'?'ข้อมูลเก็บในฐานข้อมูล Postgres ของหน่วยงานบน Vercel ทุกคนที่มีรหัสเข้าใช้งานเห็นข้อมูลชุดเดียวกัน อัปโหลด dump ซ้ำได้ ตัวอย่างหมายเลขเดิมจะถูกอัปเดต ไม่นับซ้ำ':'หน้านี้ยังไม่ได้ต่อฐานข้อมูล ข้อมูลจึงเก็บไว้ในเบราว์เซอร์เครื่องนี้เท่านั้น เมื่อ deploy บน Vercel และต่อฐานข้อมูลแล้ว ข้อมูลจะเก็บกลางให้ทุกเครื่องเห็นตรงกัน · ตอนนี้มีข้อมูลจากไฟล์สรุปปีงบ 2568–2570 ที่นำเข้าไว้';
   if(!fys.length){$('lead').textContent='ยังไม่มีข้อมูล';$('leadSub').textContent='นำเข้าไฟล์สรุปรายปี หรือ dump จาก iLab Plus เพื่อเริ่มต้น';return}
   $('fy').innerHTML=fys.map(f=>`<option>${f}</option>`).join('');$('fy').value=S.fy;
