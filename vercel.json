@@ -1,0 +1,9 @@
+{
+  "cleanUrls": true,
+  "functions": {
+    "api/report.js": { "maxDuration": 60 }
+  },
+  "crons": [
+    { "path": "/api/report", "schedule": "0 2 1 * *" }
+  ]
+}
